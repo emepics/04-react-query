@@ -1,6 +1,6 @@
 import css from "./App.module.css";
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import ReactPaginate from "react-paginate";
 import toast, { Toaster } from "react-hot-toast";
 import type { Movie } from "../../types/movie";
@@ -15,17 +15,20 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Movie | null>(null);
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, isSuccess, isPlaceholderData } = useQuery({
     queryKey: ["movies", query, page],
     enabled: !!query,
     retry: false,
-    queryFn: async ({ signal }) => {
-      const result = await fetchMovies(query, page, signal);
-      if (!result.results.length)
-        toast("No movies found for your request.", { id: "empty" });
-      return result;
-    },
+    queryFn: ({ signal }) => fetchMovies(query, page, signal),
+    placeholderData: keepPreviousData,
   });
+
+  useEffect(() => {
+    if (isSuccess && !isPlaceholderData && data.results.length === 0) {
+      toast("No movies found for your request.", { id: "empty" });
+    }
+  }, [isSuccess, data, isPlaceholderData]);
+
   function handleSearch(value: string) {
     setPage(1);
     setQuery(value);
